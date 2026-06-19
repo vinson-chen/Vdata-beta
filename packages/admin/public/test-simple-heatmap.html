@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>简单热力图测试</title>
+<style>
+  body {
+    font-family: sans-serif;
+    padding: 20px;
+    background: #f5f5f5;
+  }
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    background: white;
+    padding: 40px;
+    border-radius: 8px;
+    min-height: 800px;
+  }
+  h1 { color: #333; }
+  button {
+    padding: 10px 20px;
+    background: #0071e3;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 10px 0;
+  }
+  .log {
+    background: #f0f0f0;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 4px;
+    font-size: 12px;
+    font-family: monospace;
+    white-space: pre-wrap;
+  }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>简单热力图测试页面</h1>
+  <p>测试说明：在 iframe 中打开此页面，然后从父窗口发送控制命令</p>
+
+  <button onclick="alert('按钮被点击')">测试按钮 1</button>
+  <button onclick="alert('按钮被点击')">测试按钮 2</button>
+  <button onclick="alert('按钮被点击')">测试按钮 3</button>
+
+  <div class="log" id="log">等待日志...</div>
+
+  <div style="height: 600px; background: linear-gradient(to bottom, #fff, #f0f0f0);">
+    <p style="padding: 20px;">滚动区域 - 滚动到底部以测试 Scroll Map</p>
+  </div>
+</div>
+
+<script src="http://localhost:3002/heatmap-tracker.js" defer></script>
+<script>
+  const logEl = document.getElementById('log');
+
+  function log(msg) {
+    const time = new Date().toLocaleTimeString();
+    logEl.textContent += `[${time}] ${msg}\n`;
+    console.log(msg);
+  }
+
+  // 检查是否在 iframe 中
+  const inIframe = window.parent !== window;
+  log(`是否在 iframe: ${inIframe}`);
+
+  // 监听来自 heatmap-tracker 的消息
+  window.addEventListener('message', (e) => {
+    const data = e.data;
+    if (data && data.source === 'vdata-heatmap') {
+      log(`收到 heatmap 消息: ${data.type}`);
+    } else if (data && data.source === 'vdata-admin') {
+      log(`收到 admin 命令: ${data.action}`);
+    }
+  });
+
+  // 页面加载完成
+  window.addEventListener('load', () => {
+    log('页面加载完成');
+    log('heatmap-tracker.js 应该已加载');
+  });
+
+  // 监听点击事件
+  document.addEventListener('click', (e) => {
+    log(`点击: (${e.clientX}, ${e.clientY})`);
+  }, true);
+</script>
+</body>
+</html>

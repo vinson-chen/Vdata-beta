@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>热力图调试页面</title>
+<style>
+  body {
+    font-family: sans-serif;
+    padding: 20px;
+    background: #f5f5f5;
+  }
+  .container {
+    max-width: 800px;
+    margin: 0 auto;
+    background: white;
+    padding: 40px;
+    border-radius: 8px;
+  }
+  h1 { color: #333; margin-bottom: 20px; }
+  .log {
+    background: #f0f0f0;
+    padding: 10px;
+    margin: 10px 0;
+    border-radius: 4px;
+    font-size: 12px;
+    max-height: 400px;
+    overflow: auto;
+  }
+  button {
+    padding: 10px 20px;
+    background: #0071e3;
+    color: white;
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    margin: 5px;
+  }
+  button:hover { background: #0077ed; }
+  .status { margin: 10px 0; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>热力图 Tracker 调试页面</h1>
+
+  <div class="status" id="status">状态: 加载中...</div>
+
+  <div>
+    <button onclick="checkTracker()">检查 Tracker</button>
+    <button onclick="sendStart()">发送 start 命令</button>
+    <button onclick="sendStop()">发送 stop 命令</button>
+    <button onclick="clearLog()">清空日志</button>
+  </div>
+
+  <div class="log" id="log">
+    <strong>事件日志：</strong><br>
+    等待事件...
+  </div>
+
+  <div style="height: 600px; background: linear-gradient(to bottom, #fff, #f0f0f0); padding: 20px;">
+    <p>滚动区域 - 滚动测试</p>
+    <button onclick="alert('点击测试')">测试按钮 1</button>
+    <button onclick="alert('点击测试')">测试按钮 2</button>
+    <button onclick="alert('点击测试')">测试按钮 3</button>
+  </div>
+</div>
+
+<script src="http://localhost:3002/heatmap-tracker.js" defer></script>
+<script>
+  const logEl = document.getElementById('log');
+  const statusEl = document.getElementById('status');
+
+  function log(msg) {
+    const time = new Date().toLocaleTimeString();
+    logEl.innerHTML += `<br>[${time}] ${msg}`;
+    console.log(msg);
+  }
+
+  function clearLog() {
+    logEl.innerHTML = '<strong>事件日志：</strong><br>等待事件...';
+  }
+
+  function updateStatus(msg) {
+    statusEl.textContent = '状态: ' + msg;
+  }
+
+  // 监听来自 heatmap-tracker 的消息
+  window.addEventListener('message', (e) => {
+    const data = e.data;
+    if (data && data.source === 'vdata-heatmap') {
+      log(`收到消息: ${data.type}, 数据: ${JSON.stringify(data).substring(0, 100)}...`);
+      updateStatus(`收到: ${data.type}`);
+    }
+  });
+
+  // 检查 tracker 状态
+  function checkTracker() {
+    log('检查 Tracker 状态...');
+
+    // 检查是否在 iframe 中
+    const inIframe = window.parent !== window;
+    log(`是否在 iframe: ${inIframe}`);
+
+    // 检查脚本是否加载
+    const scripts = document.querySelectorAll('script[src*="heatmap-tracker"]');
+    log(`找到 ${scripts.length} 个 heatmap-tracker 脚本标签`);
+
+    // 检查全局变量
+    log(`window.__vdata_heatmap_loaded: ${window.__vdata_heatmap_loaded}`);
+    log(`window.__vdata_record_start_time: ${window.__vdata_record_start_time}`);
+
+    updateStatus('检查完成');
+  }
+
+  // 发送 start 命令（模拟父窗口）
+  function sendStart() {
+    log('发送 start 命令...');
+
+    // 如果不在 iframe 中，模拟父窗口发送消息
+    if (window.parent === window) {
+      log('不在 iframe 中，模拟父窗口发送 start 命令');
+      window.postMessage({
+        source: 'vdata-admin',
+        action: 'start',
+        appId: 'test-debug'
+      }, '*');
+    }
+
+    updateStatus('已发送 start');
+  }
+
+  // 发送 stop 命令
+  function sendStop() {
+    log('发送 stop 命令...');
+
+    if (window.parent === window) {
+      window.postMessage({
+        source: 'vdata-admin',
+        action: 'stop'
+      }, '*');
+    }
+
+    updateStatus('已发送 stop');
+  }
+
+  // 页面加载完成后检查
+  window.addEventListener('load', () => {
+    log('页面加载完成');
+    setTimeout(checkTracker, 1000);
+  });
+
+  // 监听点击事件（用于调试）
+  document.addEventListener('click', (e) => {
+    log(`点击事件: (${e.clientX}, ${e.clientY}), 目标: ${e.target.tagName}`);
+  }, true);
+
+  // 监听鼠标移动（限制频率）
+  let moveCount = 0;
+  document.addEventListener('mousemove', (e) => {
+    moveCount++;
+    if (moveCount % 50 === 0) {
+      log(`鼠标移动 #${moveCount}: (${e.clientX}, ${e.clientY})`);
+    }
+  }, true);
+</script>
+</body>
+</html>

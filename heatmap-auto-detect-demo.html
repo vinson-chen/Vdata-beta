@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>热力图 - 自动检测滚动区域</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  .toolbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 50px;
+    background: #fff; border-bottom: 1px solid #ddd;
+    display: flex; align-items: center; padding: 0 16px; gap: 16px;
+    z-index: 100;
+  }
+
+  .toolbar button {
+    padding: 6px 12px; border: 1px solid #ddd; background: #fff;
+    cursor: pointer; border-radius: 4px;
+  }
+
+  .toolbar button:hover { background: #f0f0f0; }
+
+  .toolbar .regions-info {
+    font-size: 12px; color: #666;
+  }
+
+  .toolbar .regions-info b { color: #333; }
+
+  /* Canvas */
+  .heatmap-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* 检测标记（调试用） */
+  .scroll-detected {
+    outline: 2px dashed rgba(0, 150, 255, 0.5);
+    outline-offset: -2px;
+  }
+
+  /* ===== 冻结表格样式 ===== */
+  .frozen-table-cell {
+    min-width: 80px; width: 80px; height: 30px;
+    border: 1px solid #ddd; display: flex; align-items: center; justify-content: center;
+    font-size: 12px; flex-shrink: 0; position: relative;
+  }
+
+  /* 冻结列单元格 - 每列需要不同的 left 偏移 */
+  .frozen-table-cell.frozen-col {
+    position: sticky;
+    z-index: 20;
+    background: #f0f7ff;
+    font-weight: bold;
+  }
+
+  /* 冻结行 - 整行 sticky */
+  .frozen-row-wrapper {
+    position: sticky;
+    display: flex;
+    z-index: 25;
+  }
+  .frozen-row-wrapper.row-1 { top: 0; }
+  .frozen-row-wrapper.row-2 { top: 30px; }
+  .frozen-row-wrapper.row-3 { top: 60px; }
+
+  /* 左上角单元格 - 最高层级 */
+  .frozen-table-cell.corner {
+    position: sticky;
+    left: 0;
+    z-index: 40;
+    background: #e6f0ff;
+    font-weight: bold;
+  }
+  /* 冻结列需要独立的 left 值 */
+  .frozen-table-cell.col-0 { left: 0; }
+  .frozen-table-cell.col-1 { left: 80px; }
+
+  /* 冻结行单元格样式 */
+  .frozen-row-wrapper .frozen-table-cell {
+    background: #f0f7ff;
+    font-weight: bold;
+  }
+
+  /* 冻结行最后一行的阴影 */
+  .frozen-row-wrapper.row-3::after {
+    content: '';
+    position: absolute;
+    left: 0; right: 0; bottom: -3px; height: 5px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.15), transparent);
+    z-index: 25;
+  }
+
+  /* 冻结列最后一列的阴影 */
+  .frozen-table-cell.frozen-col.col-1::after {
+    content: '';
+    position: absolute;
+    right: -3px; top: 0; bottom: 0; width: 5px;
+    background: linear-gradient(to right, rgba(0,0,0,0.15), transparent);
+    z-index: 5;
+  }
+
+  /* 左上角单元格阴影 */
+  .frozen-table-cell.corner::after {
+    content: '';
+    position: absolute; right: -3px; top: 0; bottom: 0; width: 5px;
+    background: linear-gradient(to right, rgba(0,0,0,0.2), transparent);
+    z-index: 5;
+  }
+
+  .frozen-row-wrapper .frozen-table-cell.corner::before {
+    content: '';
+    position: absolute; left: 0; right: 0; bottom: -3px; height: 5px;
+    background: linear-gradient(to bottom, rgba(0,0,0,0.2), transparent);
+    z-index: 6;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="manager.toggleDebug()">显示/隐藏检测区域</button>
+  <button onclick="manager.clearAll()">清除所有</button>
+  <button onclick="manager.redetect()">重新检测</button>
+  <div class="regions-info">
+    检测到 <b id="region-count">0</b> 个滚动区域
+  </div>
+</div>
+
+<!-- 页面内容结构 -->
+<div style="margin-top: 50px; display: flex; height: calc(100vh - 50px);">
+
+  <!-- 左侧导航 -->
+  <div style="width: 200px; overflow-y: auto; background: #f5f5f5;">
+    <div style="height: 1500px; padding: 20px;">
+      <h3>导航区</h3>
+      <p>菜单项 1</p><p>菜单项 2</p><p>菜单项 3</p>
+      <p style="margin-top: 200px">菜单项 4</p>
+      <p>菜单项 5</p>
+      <p style="margin-top: 300px">菜单项 6</p>
+      <p>菜单项 7</p>
+    </div>
+  </div>
+
+  <!-- 右侧主内容 -->
+  <div style="flex: 1; overflow: auto; background: #fff;">
+    <div style="width: 2000px; height: 2000px; padding: 20px;">
+      <h2>主内容区（可横纵滚动）</h2>
+      <p>向右滚动 →</p>
+
+      <!-- 嵌套表格1 -->
+      <div style="width: 500px; height: 250px; overflow: auto; border: 2px solid #333; margin: 20px;">
+        <div style="width: 1200px; height: 600px; background: #fafafa;">
+          <h4>嵌套表格区 1</h4>
+          <p>内容...</p>
+        </div>
+      </div>
+
+      <!-- 嵌套表格2 -->
+      <div style="width: 400px; height: 200px; overflow: auto; border: 2px solid #666; margin: 20px;">
+        <div style="width: 1000px; height: 500px; background: #f0f0f0;">
+          <h4>嵌套表格区 2</h4>
+          <p>内容...</p>
+        </div>
+      </div>
+
+      <!-- 双层嵌套 -->
+      <div style="width: 300px; height: 200px; overflow: auto; border: 2px solid #999; margin: 20px; background: #eee;">
+        <div style="width: 800px; padding: 10px;">
+          <h4>外层容器</h4>
+          <div style="width: 200px; height: 100px; overflow: auto; border: 2px solid #c00; background: #fff;">
+            <div style="width: 500px; height: 300px;">
+              <h5>内层嵌套</h5>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 冻结列表格 Demo -->
+      <div style="margin: 20px;">
+        <h4>冻结列表格 Demo</h4>
+        <p style="margin: 8px 0; color: #666;">冻结前 2 列 + 冻结前 3 行，点击任意位置记录热力点</p>
+        <p style="margin: 4px 0; font-size: 12px;">
+          <span style="background: #e6f0ff; padding: 2px 6px; border-radius: 3px;">左上角(蓝)</span>
+          <span style="background: #f0f7ff; padding: 2px 6px; border-radius: 3px; margin-left: 8px;">冻结列(绿)</span>
+          <span style="background: #f0f7ff; padding: 2px 6px; border-radius: 3px; margin-left: 8px;">冻结行(紫)</span>
+          <span style="background: #fff; padding: 2px 6px; border-radius: 3px; border: 1px solid #ddd; margin-left: 8px;">内容区(红)</span>
+        </p>
+        <div id="frozen-table-container" data-frozen-cols="2" data-frozen-rows="3"
+             style="width: 600px; height: 350px; overflow: auto; border: 2px solid #333; position: relative;">
+        </div>
+      </div>
+
+      <p style="margin-top: 400px">↓ 向下滚动</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 热力图管理器 =====
+class HeatmapManager {
+  constructor() {
+    this.regions = [];
+    this.debugMode = false;
+    this.init();
+    this.bindEvents();
+  }
+
+  detectScrollContainers() {
+    const allElements = document.querySelectorAll('*');
+    const containers = [];
+
+    allElements.forEach(el => {
+      if (el.classList.contains('heatmap-canvas')) return;
+
+      const style = getComputedStyle(el);
+      const hasScrollX = ['auto', 'scroll'].includes(style.overflowX);
+      const hasScrollY = ['auto', 'scroll'].includes(style.overflowY);
+      const canScrollX = hasScrollX && el.scrollWidth > el.clientWidth + 5;
+      const canScrollY = hasScrollY && el.scrollHeight > el.clientHeight + 5;
+
+      if (canScrollX || canScrollY) {
+        if (el === document.body || el === document.documentElement) return;
+        containers.push({
+          element: el,
+          depth: this.getDepth(el),
+          canScrollX,
+          canScrollY
+        });
+      }
+    });
+
+    containers.sort((a, b) => b.depth - a.depth);
+    return containers;
+  }
+
+  getDepth(el) {
+    let depth = 0;
+    while (el.parentElement) {
+      depth++;
+      el = el.parentElement;
+    }
+    return depth;
+  }
+
+  init() {
+    const containers = this.detectScrollContainers();
+
+    containers.forEach((container, index) => {
+      const element = container.element;
+      const config = element._frozenConfig;
+
+      if (config) {
+        this.initFrozenTable(element, config);
+      } else {
+        this.initNormalContainer(element, container, index);
+      }
+
+      if (this.debugMode) {
+        element.classList.add('scroll-detected');
+      }
+    });
+
+    document.getElementById('region-count').textContent = this.regions.length;
+  }
+
+  initNormalContainer(element, container, index) {
+    const canvas = document.createElement('canvas');
+    canvas.className = 'heatmap-canvas';
+    canvas.width = element.scrollWidth;
+    canvas.height = element.scrollHeight;
+
+    const position = getComputedStyle(element).position;
+    if (position === 'static') {
+      element.style.position = 'relative';
+    }
+
+    element.appendChild(canvas);
+
+    this.regions.push({
+      id: `region-${index}`,
+      element: element,
+      canvas,
+      ctx: canvas.getContext('2d'),
+      data: [],
+      depth: container.depth
+    });
+  }
+
+  initFrozenTable(element, config) {
+    const { frozenColWidth, frozenRowHeight, contentWidth, contentHeight } = config;
+    const canvases = {};
+
+    // 先创建 region 对象，后续函数需要引用
+    const region = {
+      id: `frozen-table-${Date.now()}`,
+      element: element,
+      isFrozenTable: true,
+      canvases: {},
+      config,
+      depth: 0,
+      data: []
+    };
+
+    // Canvas 固定在视口，滚动时动态渲染调整坐标
+
+    // 1. 内容区 canvas（覆盖整个内容，滚动时整体移动）
+    const contentCanvas = document.createElement('canvas');
+    contentCanvas.className = 'heatmap-canvas';
+    contentCanvas.width = contentWidth;
+    contentCanvas.height = contentHeight;
+    contentCanvas.style.zIndex = '5';
+    element.appendChild(contentCanvas);
+    canvases.content = { canvas: contentCanvas, ctx: contentCanvas.getContext('2d'), data: [] };
+
+    // 2. 冻结列 canvas - 固定在视口左侧，纵向热力点随滚动调整
+    const frozenColCanvas = document.createElement('canvas');
+    frozenColCanvas.className = 'heatmap-canvas';
+    frozenColCanvas.width = frozenColWidth;
+    frozenColCanvas.height = element.clientHeight;
+    frozenColCanvas.style.zIndex = '50';
+    frozenColCanvas.style.left = '0px';
+    frozenColCanvas.style.top = '0px';
+    element.appendChild(frozenColCanvas);
+    canvases.frozenCol = { canvas: frozenColCanvas, ctx: frozenColCanvas.getContext('2d'), data: [] };
+
+    // 3. 冻结行 canvas - 固定在视口顶部，横向热力点随滚动调整
+    const frozenRowCanvas = document.createElement('canvas');
+    frozenRowCanvas.className = 'heatmap-canvas';
+    frozenRowCanvas.width = element.clientWidth;
+    frozenRowCanvas.height = frozenRowHeight;
+    frozenRowCanvas.style.zIndex = '50';
+    frozenRowCanvas.style.top = '0px';
+    frozenRowCanvas.style.left = '0px';
+    element.appendChild(frozenRowCanvas);
+    canvases.frozenRow = { canvas: frozenRowCanvas, ctx: frozenRowCanvas.getContext('2d'), data: [] };
+
+    // 4. 左上角 canvas - 固定在视口左上角
+    const cornerCanvas = document.createElement('canvas');
+    cornerCanvas.className = 'heatmap-canvas';
+    cornerCanvas.width = frozenColWidth;
+    cornerCanvas.height = frozenRowHeight;
+    cornerCanvas.style.zIndex = '60';
+    cornerCanvas.style.left = '0px';
+    cornerCanvas.style.top = '0px';
+    element.appendChild(cornerCanvas);
+    canvases.corner = { canvas: cornerCanvas, ctx: cornerCanvas.getContext('2d'), data: [] };
+
+    // 设置 canvases 和兼容属性
+    region.canvases = canvases;
+    region.canvas = contentCanvas;
+    region.ctx = contentCanvas.getContext('2d');
+
+    // 滚动时重新渲染冻结区 canvas
+    const renderFrozenAreas = () => {
+      this.renderFrozenArea(region, 'frozenCol');
+      this.renderFrozenArea(region, 'frozenRow');
+      this.renderFrozenArea(region, 'corner');
+    };
+
+    element.addEventListener('scroll', renderFrozenAreas);
+
+    // 窗口 resize 时更新 canvas 尺寸
+    const updateCanvasSize = () => {
+      frozenColCanvas.height = element.clientHeight;
+      frozenRowCanvas.width = element.clientWidth;
+      renderFrozenAreas();
+    };
+    new ResizeObserver(updateCanvasSize).observe(element);
+
+    this.regions.push(region);
+  }
+
+  bindEvents() {
+    document.addEventListener('click', (e) => {
+      this.handleClick(e);
+    });
+
+    window.addEventListener('resize', () => {
+      this.resizeAll();
+    });
+  }
+
+  handleClick(e) {
+    if (e.target.closest('.toolbar')) return;
+
+    for (const region of this.regions) {
+      if (region.element.contains(e.target)) {
+        if (region.isFrozenTable) {
+          this.handleFrozenTableClick(e, region);
+        } else {
+          const point = this.getRelativePoint(e, region.element);
+          this.addPoint(region, point.x, point.y);
+          this.render(region);
+        }
+        break;
+      }
+    }
+  }
+
+  handleFrozenTableClick(e, region) {
+    const { frozenColWidth, frozenRowHeight } = region.config;
+    const element = region.element;
+    const rect = element.getBoundingClientRect();
+    const scrollLeft = element.scrollLeft;
+    const scrollTop = element.scrollTop;
+
+    const clientX = e.clientX - rect.left;
+    const clientY = e.clientY - rect.top;
+
+    const inFrozenCol = clientX < frozenColWidth;
+    const inFrozenRow = clientY < frozenRowHeight;
+
+    let targetArea, x, y;
+
+    if (inFrozenCol && inFrozenRow) {
+      targetArea = 'corner';
+      x = clientX;
+      y = clientY;
+    } else if (inFrozenCol) {
+      targetArea = 'frozenCol';
+      x = clientX;
+      y = clientY + scrollTop;
+    } else if (inFrozenRow) {
+      targetArea = 'frozenRow';
+      x = clientX + scrollLeft;
+      y = clientY;
+    } else {
+      targetArea = 'content';
+      x = clientX + scrollLeft;
+      y = clientY + scrollTop;
+    }
+
+    const canvasData = region.canvases[targetArea];
+    canvasData.data.push({ x, y, time: Date.now() });
+    this.renderFrozenArea(region, targetArea);
+
+    console.log(`点击区域: ${targetArea}, 坐标: (${x.toFixed(0)}, ${y.toFixed(0)})`);
+  }
+
+  getRelativePoint(e, container) {
+    const rect = container.getBoundingClientRect();
+    return {
+      x: e.clientX - rect.left + container.scrollLeft,
+      y: e.clientY - rect.top + container.scrollTop
+    };
+  }
+
+  addPoint(region, x, y) {
+    region.data.push({ x, y, time: Date.now() });
+  }
+
+  render(region) {
+    const ctx = region.ctx;
+    const canvas = region.canvas;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    region.data.forEach((p, i) => {
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 25, 0, Math.PI * 2);
+      ctx.fillStyle = `rgba(255, 100, 50, ${0.3 + (i % 5) * 0.1})`;
+      ctx.fill();
+
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 0, 0, 0.9)';
+      ctx.fill();
+    });
+  }
+
+  renderFrozenArea(region, areaName) {
+    const canvasData = region.canvases[areaName];
+    const ctx = canvasData.ctx;
+    const canvas = canvasData.canvas;
+    const element = region.element;
+    const scrollLeft = element.scrollLeft;
+    const scrollTop = element.scrollTop;
+
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    const colors = {
+      corner: { fill: 'rgba(0, 100, 255, 0.35)', dot: 'rgba(0, 50, 200, 0.9)' },
+      frozenCol: { fill: 'rgba(0, 200, 100, 0.35)', dot: 'rgba(0, 150, 50, 0.9)' },
+      frozenRow: { fill: 'rgba(200, 100, 255, 0.35)', dot: 'rgba(150, 50, 200, 0.9)' },
+      content: { fill: 'rgba(255, 100, 50, 0.35)', dot: 'rgba(255, 0, 0, 0.9)' }
+    };
+    const color = colors[areaName];
+
+    canvasData.data.forEach((p) => {
+      // 根据区域类型调整渲染坐标
+      // canvas 固定在视口，热力点坐标需要减去滚动偏移
+      let renderX = p.x;
+      let renderY = p.y;
+
+      if (areaName === 'frozenCol') {
+        // 冻结列：x 不变，y 减去 scrollTop（canvas 固定在视口顶部）
+        renderY = p.y - scrollTop;
+      } else if (areaName === 'frozenRow') {
+        // 冻结行：x 减去 scrollLeft，y 不变（canvas 固定在视口左侧）
+        renderX = p.x - scrollLeft;
+      }
+      // corner: 不需要调整，固定在左上角
+
+      // 只渲染在可视区域内的点
+      if (renderX >= -25 && renderX <= canvas.width + 25 &&
+          renderY >= -25 && renderY <= canvas.height + 25) {
+        ctx.beginPath();
+        ctx.arc(renderX, renderY, 25, 0, Math.PI * 2);
+        ctx.fillStyle = color.fill;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.arc(renderX, renderY, 6, 0, Math.PI * 2);
+        ctx.fillStyle = color.dot;
+        ctx.fill();
+      }
+    });
+  }
+
+  resizeAll() {
+    this.regions.forEach(region => {
+      if (region.isFrozenTable) {
+        const { frozenColWidth, frozenRowHeight, contentWidth, contentHeight } = region.config;
+        region.canvases.content.canvas.width = contentWidth;
+        region.canvases.content.canvas.height = contentHeight;
+        region.canvases.frozenCol.canvas.width = frozenColWidth;
+        region.canvases.frozenCol.canvas.height = contentHeight;
+        region.canvases.frozenRow.canvas.width = contentWidth;
+        region.canvases.frozenRow.canvas.height = frozenRowHeight;
+        region.canvases.corner.canvas.width = frozenColWidth;
+        region.canvases.corner.canvas.height = frozenRowHeight;
+        Object.keys(region.canvases).forEach(area => {
+          this.renderFrozenArea(region, area);
+        });
+      } else {
+        region.canvas.width = region.element.scrollWidth;
+        region.canvas.height = region.element.scrollHeight;
+        this.render(region);
+      }
+    });
+  }
+
+  clearAll() {
+    this.regions.forEach(region => {
+      if (region.isFrozenTable) {
+        Object.keys(region.canvases).forEach(area => {
+          const canvasData = region.canvases[area];
+          canvasData.data = [];
+          canvasData.ctx.clearRect(0, 0, canvasData.canvas.width, canvasData.canvas.height);
+        });
+      } else {
+        region.data = [];
+        region.ctx.clearRect(0, 0, region.canvas.width, region.canvas.height);
+      }
+    });
+  }
+
+  toggleDebug() {
+    this.debugMode = !this.debugMode;
+    this.regions.forEach(region => {
+      region.element.classList.toggle('scroll-detected', this.debugMode);
+    });
+  }
+
+  redetect() {
+    this.regions.forEach(region => {
+      if (region.isFrozenTable) {
+        Object.keys(region.canvases).forEach(area => {
+          region.canvases[area].canvas.remove();
+        });
+      } else {
+        region.canvas.remove();
+      }
+    });
+    this.regions = [];
+    this.init();
+  }
+}
+
+// 创建冻结表格
+function createFrozenTableDemo() {
+  const container = document.getElementById('frozen-table-container');
+  const frozenCols = parseInt(container.dataset.frozenCols) || 2;
+  const frozenRows = parseInt(container.dataset.frozenRows) || 3;
+
+  const totalCols = 10;
+  const totalRows = 20;
+  const cellWidth = 80;
+  const cellHeight = 30;
+  const frozenColWidth = frozenCols * cellWidth;
+  const frozenRowHeight = frozenRows * cellHeight;
+
+  const contentWidth = totalCols * cellWidth;
+  const contentHeight = totalRows * cellHeight;
+
+  function genCell(col, row) {
+    return `${String.fromCharCode(65 + col)}${row + 1}`;
+  }
+
+  let html = '<div style="width: ' + contentWidth + 'px; height: ' + contentHeight + 'px;">';
+
+  for (let r = 0; r < totalRows; r++) {
+    // 冻结行使用 wrapper 实现 sticky
+    const isFrozenRow = r < frozenRows;
+    const rowWrapperStart = isFrozenRow
+      ? `<div class="frozen-row-wrapper row-${r + 1}">`
+      : '<div style="display: flex;">';
+
+    html += rowWrapperStart;
+
+    for (let c = 0; c < totalCols; c++) {
+      const isCorner = c < frozenCols && r < frozenRows;
+      const isFrozenCol = c < frozenCols && r >= frozenRows;
+
+      let className = 'frozen-table-cell';
+      let style = 'background: #fff;';
+
+      if (isCorner) {
+        // 左上角：在冻结行 wrapper 内，需要 sticky left
+        className += ' corner';
+        className += ` col-${c}`;
+        style = 'background: #e6f0ff; font-weight: bold;';
+      } else if (isFrozenCol) {
+        // 冻结列：需要 sticky left，不同列不同偏移
+        className += ' frozen-col';
+        className += ` col-${c}`;
+        style = 'background: #f0f7ff; font-weight: bold;';
+      } else if (isFrozenRow) {
+        // 冻结行单元格：在 wrapper 内，不需要额外 sticky
+        style = 'background: #f0f7ff; font-weight: bold;';
+      }
+
+      html += `<div class="${className}" style="${style}">${genCell(c, r)}</div>`;
+    }
+    html += '</div>';
+  }
+  html += '</div>';
+
+  container.innerHTML = html;
+
+  container._frozenConfig = {
+    frozenCols, frozenRows, frozenColWidth, frozenRowHeight,
+    contentWidth, contentHeight, totalCols, totalRows, cellWidth, cellHeight
+  };
+}
+
+// 初始化
+createFrozenTableDemo();
+const manager = new HeatmapManager();
+</script>
+
+</body>
+</html>

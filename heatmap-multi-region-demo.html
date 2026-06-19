@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>多区域热力图 Demo</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  .toolbar {
+    position: fixed; top: 0; left: 0; right: 0; height: 40px;
+    background: #fff; border-bottom: 1px solid #ddd;
+    display: flex; align-items: center; padding: 0 16px; gap: 12px;
+    z-index: 100;
+  }
+
+  .layout {
+    display: flex;
+    height: calc(100vh - 40px);
+    margin-top: 40px;
+  }
+
+  /* 左侧导航区 - 纵向滚动 */
+  .nav-panel {
+    width: 200px;
+    overflow-y: auto;
+    background: #f5f5f5;
+    border-right: 1px solid #ddd;
+  }
+
+  /* 右侧内容区 - 横纵滚动 */
+  .content-panel {
+    flex: 1;
+    overflow: auto;
+    background: #fff;
+  }
+
+  /* 表格区 - 嵌套在内容区，独立滚动 */
+  .table-box {
+    width: 600px;
+    height: 300px;
+    overflow: auto;
+    border: 2px solid #333;
+    margin: 20px;
+    background: #fafafa;
+  }
+
+  /* 内容撑开 */
+  .nav-content { height: 1500px; padding: 20px; }
+  .main-content { width: 2000px; height: 1500px; padding: 20px; }
+  .table-content { width: 1500px; height: 800px; }
+
+  /* Canvas 样式 */
+  .heatmap-canvas {
+    position: absolute;
+    top: 0; left: 0;
+    pointer-events: none;
+    z-index: 10;
+  }
+
+  /* 区域标记 */
+  .region-label {
+    position: absolute;
+    top: 8px; left: 8px;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    padding: 4px 8px;
+    font-size: 11px;
+    border-radius: 4px;
+    z-index: 5;
+  }
+</style>
+</head>
+<body>
+
+<div class="toolbar">
+  <button onclick="clearAll()">清除所有</button>
+  <span>导航: <b id="nav-count">0</b></span>
+  <span>内容: <b id="content-count">0</b></span>
+  <span>表格: <b id="table-count">0</b></span>
+  <span style="color:#888; margin-left:20px;">点击各区域测试热力图</span>
+</div>
+
+<div class="layout">
+  <!-- 左侧导航 -->
+  <div class="nav-panel" id="nav">
+    <div class="region-label">导航区(纵向滚动)</div>
+    <div class="nav-content">
+      <p>导航项 1</p><p>导航项 2</p><p>导航项 3</p>
+      <p>导航项 4</p><p>导航项 5</p><p>导航项 6</p>
+      <p style="margin-top:200px">↓ 向下滚动</p>
+      <p>导航项 7</p><p>导航项 8</p><p>导航项 9</p>
+      <p>导航项 10</p><p>导航项 11</p><p>导航项 12</p>
+      <p style="margin-top:300px">↓ 继续滚动</p>
+      <p>导航项 13</p><p>导航项 14</p><p>导航项 15</p>
+    </div>
+  </div>
+
+  <!-- 右侧内容 -->
+  <div class="content-panel" id="content">
+    <div class="region-label">内容区(横纵滚动)</div>
+    <div class="main-content">
+      <h2>主内容区域</h2>
+      <p>向右滚动 →→→</p>
+
+      <!-- 嵌套的表格区 -->
+      <div class="table-box" id="table">
+        <div class="region-label">表格区(独立滚动)</div>
+        <div class="table-content">
+          <p>表格内容 - 向右滚动 →</p>
+          <p style="margin-top:100px">表格行数据...</p>
+          <p style="margin-top:100px">表格行数据...</p>
+          <p style="margin-top:100px">表格行数据...</p>
+          <p style="margin-top:100px">向下滚动 ↓</p>
+          <p style="margin-top:100px">表格行数据...</p>
+        </div>
+      </div>
+
+      <p style="margin-top:400px">↓ 向下滚动</p>
+      <p>更多内容...</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== 最简热力图（单点渲染，不做高斯模糊） =====
+function createHeatmap(container, countId) {
+  const canvas = document.createElement('canvas');
+  canvas.className = 'heatmap-canvas';
+  canvas.width = container.scrollWidth;
+  canvas.height = container.scrollHeight;
+  container.style.position = 'relative';
+  container.appendChild(canvas);
+
+  const ctx = canvas.getContext('2d');
+  const data = [];
+  let count = 0;
+
+  function addPoint(x, y) {
+    data.push({ x, y, intensity: 1 });
+    count++;
+    document.getElementById(countId).textContent = count;
+    render();
+  }
+
+  function render() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    data.forEach(p => {
+      // 简单圆形热点（不用高斯模糊）
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 30, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 100, 50, 0.4)';
+      ctx.fill();
+
+      // 核心点
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(255, 0, 0, 0.8)';
+      ctx.fill();
+    });
+  }
+
+  function clear() {
+    data.length = 0;
+    count = 0;
+    document.getElementById(countId).textContent = 0;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+  }
+
+  function resize() {
+    canvas.width = container.scrollWidth;
+    canvas.height = container.scrollHeight;
+    render();
+  }
+
+  return { addPoint, clear, resize };
+}
+
+// ===== 初始化三个区域 =====
+const navHeatmap = createHeatmap(document.getElementById('nav'), 'nav-count');
+const contentHeatmap = createHeatmap(document.getElementById('content'), 'content-count');
+const tableHeatmap = createHeatmap(document.getElementById('table'), 'table-count');
+
+// ===== 全局事件管理（避免重复记录） =====
+document.addEventListener('click', (e) => {
+  // 找最深的滚动容器
+  const table = document.getElementById('table');
+  const content = document.getElementById('content');
+  const nav = document.getElementById('nav');
+
+  // 优先判断表格区（嵌套在最里面）
+  if (table.contains(e.target)) {
+    const rect = table.getBoundingClientRect();
+    const x = e.clientX - rect.left + table.scrollLeft;
+    const y = e.clientY - rect.top + table.scrollTop;
+    tableHeatmap.addPoint(x, y);
+    return;
+  }
+
+  // 然后判断内容区
+  if (content.contains(e.target)) {
+    const rect = content.getBoundingClientRect();
+    const x = e.clientX - rect.left + content.scrollLeft;
+    const y = e.clientY - rect.top + content.scrollTop;
+    contentHeatmap.addPoint(x, y);
+    return;
+  }
+
+  // 最后判断导航区
+  if (nav.contains(e.target)) {
+    const rect = nav.getBoundingClientRect();
+    const x = e.clientX - rect.left + nav.scrollLeft;
+    const y = e.clientY - rect.top + nav.scrollTop;
+    navHeatmap.addPoint(x, y);
+  }
+});
+
+// ===== 清除所有 =====
+function clearAll() {
+  navHeatmap.clear();
+  contentHeatmap.clear();
+  tableHeatmap.clear();
+}
+
+// ===== 尺寸变化时更新 =====
+window.addEventListener('resize', () => {
+  navHeatmap.resize();
+  contentHeatmap.resize();
+  tableHeatmap.resize();
+});
+</script>
+
+</body>
+</html>

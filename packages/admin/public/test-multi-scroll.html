@@ -1,0 +1,220 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>Vdata 测试页面 - 多滚动区域</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  body { font-family: -apple-system, sans-serif; background: #f5f5f7; }
+
+  .header {
+    position: fixed; top: 0; left: 0; right: 0; height: 50px;
+    background: #fff; border-bottom: 1px solid #ddd;
+    display: flex; align-items: center; padding: 0 20px;
+    z-index: 100;
+  }
+
+  .layout {
+    display: flex;
+    height: calc(100vh - 50px);
+    margin-top: 50px;
+  }
+
+  /* 左侧导航 - 纵向滚动 */
+  .nav-panel {
+    width: 220px;
+    overflow-y: auto;
+    background: #f0f0f0;
+    border-right: 1px solid #ddd;
+  }
+
+  .nav-content { height: 2000px; padding: 20px; }
+  .nav-item {
+    padding: 12px 16px;
+    margin: 4px 0;
+    background: #fff;
+    border-radius: 6px;
+    cursor: pointer;
+  }
+  .nav-item:hover { background: #e8e8e8; }
+
+  /* 右侧内容 - 横纵滚动 */
+  .content-panel {
+    flex: 1;
+    overflow: auto;
+    background: #fff;
+  }
+
+  .main-content {
+    width: 2500px;
+    height: 2500px;
+    padding: 30px;
+  }
+
+  /* 嵌套表格区 1 */
+  .table-box-1 {
+    width: 500px;
+    height: 300px;
+    overflow: auto;
+    border: 2px solid #333;
+    margin: 20px;
+    background: #fafafa;
+  }
+
+  .table-inner-1 {
+    width: 1200px;
+    height: 800px;
+    background: linear-gradient(#f0f0f0 1px, transparent 1px),
+                linear-gradient(90deg, #f0f0f0 1px, transparent 1px);
+    background-size: 50px 30px;
+  }
+
+  /* 嵌套表格区 2 */
+  .table-box-2 {
+    width: 400px;
+    height: 200px;
+    overflow: auto;
+    border: 2px solid #666;
+    margin: 20px;
+    background: #f5f5f5;
+    position: absolute;
+    top: 500px;
+    left: 800px;
+  }
+
+  .table-inner-2 {
+    width: 1000px;
+    height: 600px;
+    background: #e8e8e8;
+  }
+
+  /* 双层嵌套 */
+  .outer-box {
+    width: 350px;
+    height: 250px;
+    overflow: auto;
+    border: 2px solid #999;
+    margin: 20px;
+    background: #f0f0f0;
+  }
+
+  .outer-content {
+    width: 900px;
+    height: 700px;
+    padding: 20px;
+  }
+
+  /* 内层嵌套 */
+  .inner-box {
+    width: 200px;
+    height: 120px;
+    overflow: auto;
+    border: 2px solid #c00;
+    background: #fff;
+    margin: 20px;
+  }
+
+  .inner-content {
+    width: 600px;
+    height: 400px;
+    background: #ffe8e8;
+  }
+
+  .label {
+    display: inline-block;
+    padding: 4px 8px;
+    background: rgba(0,0,0,0.7);
+    color: #fff;
+    font-size: 11px;
+    border-radius: 4px;
+    margin: 8px;
+  }
+</style>
+<!-- 引入 heatmap tracker -->
+<script src="http://localhost:3002/heatmap-tracker.js" defer></script>
+</head>
+<body>
+
+<div class="header">
+  <span style="font-weight:600;">Vdata 测试页面</span>
+  <span style="margin-left:20px;color:#888;font-size:12px;">包含多个独立滚动区域</span>
+</div>
+
+<div class="layout">
+  <!-- 左侧导航 -->
+  <div class="nav-panel">
+    <div class="nav-content">
+      <span class="label">导航区(纵向滚动)</span>
+      <div class="nav-item">菜单项 1</div>
+      <div class="nav-item">菜单项 2</div>
+      <div class="nav-item">菜单项 3</div>
+      <div class="nav-item">菜单项 4</div>
+      <div class="nav-item">菜单项 5</div>
+      <div style="margin-top:200px;color:#888;font-size:12px;">↓ 向下滚动</div>
+      <div class="nav-item">菜单项 6</div>
+      <div class="nav-item">菜单项 7</div>
+      <div class="nav-item">菜单项 8</div>
+      <div class="nav-item">菜单项 9</div>
+      <div class="nav-item">菜单项 10</div>
+      <div style="margin-top:300px;color:#888;font-size:12px;">↓ 继续滚动</div>
+      <div class="nav-item">菜单项 11</div>
+      <div class="nav-item">菜单项 12</div>
+      <div class="nav-item">菜单项 13</div>
+      <div class="nav-item">菜单项 14</div>
+      <div class="nav-item">菜单项 15</div>
+    </div>
+  </div>
+
+  <!-- 右侧内容 -->
+  <div class="content-panel">
+    <div class="main-content">
+      <span class="label">内容区(横纵滚动)</span>
+      <h2 style="margin-bottom:20px;">主内容区域</h2>
+      <p style="color:#888;">向右滚动 → → →</p>
+
+      <!-- 表格区 1 -->
+      <div class="table-box-1">
+        <span class="label">表格区1(独立滚动)</span>
+        <div class="table-inner-1">
+          <p style="padding:20px;">表格内容 - 向右滚动 →</p>
+          <p style="padding:20px;margin-top:100px;">表格行...</p>
+          <p style="padding:20px;margin-top:100px;">表格行...</p>
+          <p style="padding:20px;margin-top:100px;">向下滚动 ↓</p>
+          <p style="padding:20px;margin-top:100px;">表格行...</p>
+        </div>
+      </div>
+
+      <!-- 表格区 2 -->
+      <div class="table-box-2">
+        <span class="label">表格区2(独立滚动)</span>
+        <div class="table-inner-2">
+          <p style="padding:20px;">另一个表格区域</p>
+        </div>
+      </div>
+
+      <!-- 双层嵌套 -->
+      <div class="outer-box">
+        <span class="label">外层容器(独立滚动)</span>
+        <div class="outer-content">
+          <h4 style="margin-bottom:10px;">外层滚动容器</h4>
+
+          <!-- 内层嵌套 -->
+          <div class="inner-box">
+            <span class="label">内层嵌套(独立滚动)</span>
+            <div class="inner-content">
+              <p style="padding:20px;">最内层的滚动区域</p>
+            </div>
+          </div>
+
+          <p style="margin-top:200px;">外层内容...</p>
+        </div>
+      </div>
+
+      <p style="margin-top:500px;color:#888;">↓ 向下滚动</p>
+      <p style="margin-left:1200px;color:#888;">← 向左滚动</p>
+    </div>
+  </div>
+</div>
+
+</body>
+</html>

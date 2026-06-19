@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>冻结行列样式调试</title>
+<style>
+  .freeze-table {
+    border-collapse: collapse;
+    width: 1500px;
+  }
+  .freeze-table th,
+  .freeze-table td {
+    border: 1px solid #ddd;
+    padding: 12px 16px;
+    background: #fff;
+  }
+  /* 冻结列 */
+  .freeze-table th:first-child,
+  .freeze-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #e8f4f8;
+  }
+  /* 冻结行 */
+  .freeze-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #f0f7fa;
+  }
+  /* 交叉区 */
+  .freeze-table thead th:first-child {
+    z-index: 4;
+    background: #d4e8f0;
+  }
+  .table-wrapper {
+    width: 800px;
+    height: 400px;
+    overflow: auto;
+    border: 1px solid #ddd;
+  }
+</style>
+</head>
+<body>
+<h2>交叉区元素样式检测</h2>
+<div class="table-wrapper">
+  <table class="freeze-table">
+    <thead>
+      <tr>
+        <th id="corner-cell">交叉区</th>
+        <th>冻结行</th>
+        <th>冻结行</th>
+      </tr>
+    </thead>
+    <tbody>
+      <tr>
+        <td>冻结列</td>
+        <td>普通</td>
+        <td>普通</td>
+      </tr>
+    </tbody>
+  </table>
+</div>
+<script>
+// 检测交叉区元素的样式
+var cornerCell = document.getElementById('corner-cell');
+var style = getComputedStyle(cornerCell);
+console.log('交叉区元素样式检测:');
+console.log('  position:', style.position);
+console.log('  left:', style.left);
+console.log('  top:', style.top);
+console.log('  right:', style.right);
+console.log('  bottom:', style.bottom);
+console.log('');
+console.log('检测判断:');
+console.log('  left !== "auto" && left !== "":', style.left !== 'auto' && style.left !== '');
+console.log('  top !== "auto" && top !== "":', style.top !== 'auto' && style.top !== '');
+console.log('');
+console.log('结论: 该元素应被归类为', 
+  (style.left !== 'auto' && style.left !== '') && (style.top !== 'auto' && style.top !== '') 
+    ? 'corner (交叉区)' 
+    : (style.left !== 'auto' && style.left !== '') 
+      ? 'column (冻结列)' 
+      : 'row (冻结行)');
+</script>
+</body>
+</html>

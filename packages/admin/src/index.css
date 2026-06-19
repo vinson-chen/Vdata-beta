@@ -1,0 +1,6 @@
+@import "@vinson/vdesign/styles";
+
+/* 管理后台自定义样式 */
+body {
+  background-color: var(--bg);
+}

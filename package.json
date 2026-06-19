@@ -1,0 +1,18 @@
+{
+  "name": "vdata",
+  "version": "1.0.0",
+  "private": true,
+  "description": "轻量级埋点系统 - SDK + 数据服务 + 管理后台",
+  "scripts": {
+    "dev:sdk": "pnpm --filter @vdata/sdk dev",
+    "dev:server": "pnpm --filter @vdata/server dev",
+    "dev:admin": "pnpm --filter @vdata/admin dev",
+    "build:sdk": "pnpm --filter @vdata/sdk build",
+    "build:admin": "pnpm --filter @vdata/admin build",
+    "build": "pnpm -r build",
+    "clean": "pnpm -r exec rm -rf node_modules dist"
+  },
+  "keywords": ["analytics", "tracking", "heatmap"],
+  "author": "",
+  "license": "MIT"
+}

@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Vdata SDK 演示</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f5f5f5;
+      min-height: 100vh;
+    }
+    .container {
+      max-width: 800px;
+      margin: 40px auto;
+      padding: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 24px;
+      margin-bottom: 20px;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    h1 { color: #1a1a1a; margin-bottom: 8px; }
+    h2 { color: #333; margin-bottom: 16px; }
+    p { color: #666; line-height: 1.6; margin-bottom: 16px; }
+    .btn {
+      display: inline-block;
+      padding: 10px 20px;
+      margin: 8px 8px 8px 0;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 14px;
+      border: none;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-primary:hover { background: #2563eb; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-success:hover { background: #059669; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-warning:hover { background: #d97706; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-danger:hover { background: #dc2626; }
+    .btn-outline { background: transparent; border: 1px solid #ddd; color: #666; }
+    .btn-outline:hover { border-color: #999; }
+    .btn-large { padding: 16px 32px; font-size: 18px; }
+    .status {
+      padding: 12px;
+      border-radius: 6px;
+      margin-top: 20px;
+    }
+    .status-success { background: #d1fae5; color: #065f46; }
+    .status-info { background: #dbeafe; color: #1e40af; }
+    .nav {
+      background: #1a1a1a;
+      padding: 16px 24px;
+      display: flex;
+      gap: 20px;
+    }
+    .nav a {
+      color: white;
+      text-decoration: none;
+      opacity: 0.8;
+    }
+    .nav a:hover { opacity: 1; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 16px;
+    }
+    .grid .btn { margin: 0; }
+    .form-group { margin-bottom: 16px; }
+    .form-group label {
+      display: block;
+      margin-bottom: 6px;
+      font-weight: 500;
+      color: #333;
+    }
+    .form-group input {
+      width: 100%;
+      padding: 10px;
+      border: 1px solid #ddd;
+      border-radius: 6px;
+    }
+    .footer {
+      text-align: center;
+      padding: 40px;
+      color: #999;
+    }
+  </style>
+</head>
+<body>
+  <nav class="nav">
+    <a href="#buttons">按钮区域</a>
+    <a href="#form">表单区域</a>
+    <a href="#grid">网格区域</a>
+  </nav>
+
+  <div class="container">
+    <div class="card">
+      <h1>Vdata SDK 演示页面</h1>
+      <p>这个页面用于演示埋点 SDK 的自动采集功能。点击页面上的任意元素，数据会自动上报到数据服务。</p>
+      <div id="sdk-status" class="status status-info">
+        SDK 状态: 正在初始化...
+      </div>
+    </div>
+
+    <div class="card" id="buttons">
+      <h2>按钮点击测试</h2>
+      <p>点击不同类型的按钮，观察控制台日志和热力图数据。</p>
+
+      <button class="btn btn-primary" data-track-id="primary-action">主要按钮</button>
+      <button class="btn btn-success" data-track-id="success-action">成功按钮</button>
+      <button class="btn btn-warning" data-track-id="warning-action">警告按钮</button>
+      <button class="btn btn-danger" data-track-id="danger-action">危险按钮</button>
+      <button class="btn btn-outline">轮廓按钮</button>
+      <button class="btn btn-primary btn-large" data-track-id="large-action">大按钮</button>
+    </div>
+
+    <div class="card" id="form">
+      <h2>表单交互测试</h2>
+      <div class="form-group">
+        <label>用户名</label>
+        <input type="text" placeholder="点击输入框..." data-track-id="username-input">
+      </div>
+      <div class="form-group">
+        <label>邮箱</label>
+        <input type="email" placeholder="点击输入框..." data-track-id="email-input">
+      </div>
+      <button class="btn btn-primary" data-track-id="submit-form">提交表单</button>
+    </div>
+
+    <div class="card" id="grid">
+      <h2>网格布局测试</h2>
+      <p>在网格中随机点击，生成热力图分布。</p>
+      <div class="grid">
+        <button class="btn btn-outline">A1</button>
+        <button class="btn btn-outline">A2</button>
+        <button class="btn btn-outline">A3</button>
+        <button class="btn btn-outline">B1</button>
+        <button class="btn btn-outline">B2</button>
+        <button class="btn btn-outline">B3</button>
+        <button class="btn btn-outline">C1</button>
+        <button class="btn btn-outline">C2</button>
+        <button class="btn btn-outline">C3</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="footer">
+    <p>Vdata Demo Page - 点击任意位置都会被记录</p>
+  </footer>
+
+  <!-- SDK 引入 -->
+  <script>
+    // 等待 SDK 加载
+    function initSDK() {
+      if (typeof VdataTracker !== 'undefined') {
+        VdataTracker.init({
+          appId: 'demo-app',
+          serverUrl: 'http://localhost:3001/api/track',
+          sampleRate: 1,
+          debug: true,
+        });
+
+        document.getElementById('sdk-status').className = 'status status-success';
+        document.getElementById('sdk-status').textContent = 'SDK 状态: 已初始化，点击任意位置开始采集';
+      } else {
+        document.getElementById('sdk-status').textContent = 'SDK 状态: 未加载（请先构建 SDK 或启动开发服务）';
+      }
+    }
+
+    // 检查是否在开发环境
+    if (location.hostname === 'localhost' || location.hostname === '127.0.0.1') {
+      // 尝试从本地加载构建后的 SDK
+      const script = document.createElement('script');
+      script.src = '../sdk/dist/index.js';
+      script.onerror = () => {
+        // 如果构建版本不存在，显示提示
+        document.getElementById('sdk-status').textContent =
+          'SDK 未构建。请先运行: pnpm build:sdk';
+      };
+      script.onload = initSDK;
+      document.body.appendChild(script);
+    }
+  </script>
+</body>
+</html>

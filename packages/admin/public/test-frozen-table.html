@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>冻结行列热力图测试</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: -apple-system, sans-serif;
+    background: #f5f5f5;
+    padding: 20px;
+  }
+
+  h1 { margin-bottom: 20px; }
+  .note { color: #666; font-size: 14px; margin-bottom: 20px; }
+
+  /* 表格容器 */
+  .table-wrapper {
+    width: 800px;
+    height: 400px;
+    overflow: auto;
+    border: 1px solid #ddd;
+    position: relative;
+    background: #fff;
+  }
+
+  /* 表格 */
+  .freeze-table {
+    border-collapse: collapse;
+    width: 1500px;
+  }
+
+  .freeze-table th,
+  .freeze-table td {
+    border: 1px solid #ddd;
+    padding: 12px 16px;
+    text-align: left;
+    min-width: 100px;
+    background: #fff;
+  }
+
+  /* 冻结列：左侧第1列 */
+  .freeze-table th:first-child,
+  .freeze-table td:first-child {
+    position: sticky;
+    left: 0;
+    z-index: 2;
+    background: #e8f4f8;
+    font-weight: 600;
+  }
+
+  /* 冻结行：顶部第1行 */
+  .freeze-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 3;
+    background: #f0f7fa;
+    font-weight: 600;
+  }
+
+  /* 冻结交叉区：左上角 */
+  .freeze-table thead th:first-child {
+    z-index: 4;
+    background: #d4e8f0;
+  }
+
+  /* 区域标记 */
+  .area-mark {
+    display: inline-block;
+    padding: 2px 6px;
+    border-radius: 4px;
+    font-size: 11px;
+    margin-right: 8px;
+  }
+  .mark-corner { background: #d4e8f0; color: #1a5a7a; }
+  .mark-column { background: #e8f4f8; color: #2a6a8a; }
+  .mark-row { background: #f0f7fa; color: #3a7a9a; }
+  .mark-normal { background: #fff; color: #666; border: 1px solid #ddd; }
+
+  /* 说明 */
+  .legend {
+    margin-top: 20px;
+    padding: 15px;
+    background: #fff;
+    border-radius: 8px;
+    border: 1px solid #ddd;
+  }
+  .legend h3 { margin-bottom: 10px; font-size: 14px; }
+  .legend ul { list-style: none; }
+  .legend li { margin: 8px 0; font-size: 13px; display: flex; align-items: center; gap: 8px; }
+</style>
+</head>
+<body>
+
+<h1>冻结行列热力图测试</h1>
+<p class="note">在 iframe 中打开并开启热力图，测试冻结区域的热力点是否正确跟随滚动</p>
+
+<!-- 表格容器 -->
+<div class="table-wrapper" id="table-wrapper">
+  <table class="freeze-table">
+    <thead>
+      <tr>
+        <th><span class="area-mark mark-corner">交叉区</span>ID</th>
+        <th><span class="area-mark mark-row">冻结行</span>名称</th>
+        <th><span class="area-mark mark-row">冻结行</span>类别</th>
+        <th><span class="area-mark mark-row">冻结行</span>状态</th>
+        <th><span class="area-mark mark-row">冻结行</span>创建时间</th>
+        <th><span class="area-mark mark-row">冻结行</span>更新时间</th>
+        <th><span class="area-mark mark-row">冻结行</span>操作</th>
+      </tr>
+    </thead>
+    <tbody>
+      <script>
+        for (let i = 1; i <= 50; i++) {
+          document.write(`
+            <tr>
+              <td><span class="area-mark mark-column">冻结列</span>${i}</td>
+              <td><span class="area-mark mark-normal">普通</span>项目 ${i}</td>
+              <td><span class="area-mark mark-normal">普通</span>类别 ${i % 5 + 1}</td>
+              <td><span class="area-mark mark-normal">普通</span>${i % 3 === 0 ? '已完成' : '进行中'}</td>
+              <td><span class="area-mark mark-normal">普通</span>2024-0${i % 9 + 1}-15</td>
+              <td><span class="area-mark mark-normal">普通</span>2024-0${i % 9 + 1}-20</td>
+              <td><span class="area-mark mark-normal">普通</span>编辑 | 删除</td>
+            </tr>
+          `);
+        }
+      </script>
+    </tbody>
+  </table>
+</div>
+
+<!-- 说明 -->
+<div class="legend">
+  <h3>区域说明：</h3>
+  <ul>
+    <li><span class="area-mark mark-corner">交叉区</span> 左上角，完全固定，不跟随任何滚动</li>
+    <li><span class="area-mark mark-column">冻结列</span> 左侧列，横向固定，纵向跟随表格滚动</li>
+    <li><span class="area-mark mark-row">冻结行</span> 顶部行，纵向固定，横向跟随表格滚动</li>
+    <li><span class="area-mark mark-normal">普通</span> 普通单元格，跟随表格横纵滚动</li>
+  </ul>
+  <h3 style="margin-top: 15px;">预期效果：</h3>
+  <ul>
+    <li>横向滚动 → 冻结列热力点固定在左侧，冻结行热力点跟着移动</li>
+    <li>纵向滚动 → 冻结行热力点固定在顶部，冻结列热力点跟着移动</li>
+    <li>交叉区热力点 → 完全固定在左上角</li>
+  </ul>
+</div>
+
+<!-- Vdata 热力图追踪 -->
+<script src="http://localhost:3002/heatmap-tracker.js" defer></script>
+
+</body>
+</html>

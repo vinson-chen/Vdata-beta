@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>VDesign Demo - 埋点测试</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+      min-height: 100vh;
+    }
+    .app {
+      display: flex;
+      min-height: 100vh;
+    }
+    .sidebar {
+      width: 240px;
+      background: rgba(255,255,255,0.1);
+      padding: 20px;
+      color: white;
+      overflow-y: auto; /* 添加滚动支持 */
+      max-height: 100vh;
+    }
+    .sidebar h2 {
+      font-size: 24px;
+      margin-bottom: 20px;
+    }
+    .nav-item {
+      padding: 12px 16px;
+      margin: 4px 0;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.2s;
+    }
+    .nav-item:hover { background: rgba(255,255,255,0.2); }
+    .nav-item.active { background: rgba(255,255,255,0.3); }
+    .main {
+      flex: 1;
+      padding: 40px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      overflow: auto; /* 添加滚动支持 */
+      max-height: 100vh;
+    }
+    .card {
+      background: white;
+      border-radius: 16px;
+      padding: 32px;
+      margin: 20px 0;
+      width: 100%;
+      max-width: 600px;
+      box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+    }
+    .card h3 {
+      color: #333;
+      margin-bottom: 16px;
+      font-size: 20px;
+    }
+    .btn {
+      display: inline-block;
+      padding: 14px 28px;
+      margin: 8px;
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 16px;
+      font-weight: 500;
+      border: none;
+      transition: all 0.2s;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.15);
+    }
+    .btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(0,0,0,0.2); }
+    .btn:active { transform: translateY(0); }
+    .btn-primary { background: #3b82f6; color: white; }
+    .btn-success { background: #10b981; color: white; }
+    .btn-warning { background: #f59e0b; color: white; }
+    .btn-danger { background: #ef4444; color: white; }
+    .btn-purple { background: #8b5cf6; color: white; }
+    .btn-pink { background: #ec4899; color: white; }
+    .btn-large { padding: 20px 48px; font-size: 20px; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      margin-top: 16px;
+    }
+    .grid .btn { margin: 0; }
+    .status-bar {
+      background: rgba(255,255,255,0.9);
+      border-radius: 12px;
+      padding: 16px 24px;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+      font-size: 14px;
+      width: 100%;
+      max-width: 600px;
+    }
+    .status-dot {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #10b981;
+      animation: pulse 2s infinite;
+    }
+    .status-dot.offline { background: #ef4444; animation: none; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.5; }
+    }
+    .click-counter {
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+      padding: 8px 16px;
+      color: white;
+    }
+    .input-group {
+      margin: 16px 0;
+    }
+    .input-group label {
+      display: block;
+      margin-bottom: 8px;
+      color: #666;
+      font-weight: 500;
+    }
+    .input-group input, .input-group select {
+      width: 100%;
+      padding: 12px 16px;
+      border: 2px solid #e5e7eb;
+      border-radius: 8px;
+      font-size: 16px;
+      transition: border-color 0.2s;
+    }
+    .input-group input:focus, .input-group select:focus {
+      border-color: #3b82f6;
+      outline: none;
+    }
+    .heatmap-preview {
+      background: #f3f4f6;
+      border-radius: 8px;
+      height: 200px;
+      position: relative;
+      overflow: hidden;
+      margin-top: 16px;
+    }
+    .heatmap-dot {
+      position: absolute;
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: rgba(255, 0, 0, 0.5);
+      transform: translate(-50%, -50%);
+      animation: fadeIn 0.3s;
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+      to { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    }
+    .footer {
+      text-align: center;
+      padding: 20px;
+      color: rgba(255,255,255,0.7);
+    }
+    .footer a {
+      color: white;
+      text-decoration: underline;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      padding: 10px 20px;
+      background: rgba(255,255,255,0.2);
+      border-radius: 8px;
+      color: white;
+      cursor: pointer;
+      font-weight: 500;
+    }
+    .tab.active {
+      background: white;
+      color: #333;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <aside class="sidebar">
+      <h2>🧪 演示后台</h2>
+      <nav>
+        <div class="nav-item active" data-page="/dashboard" data-track-id="nav-dashboard">📊 Dashboard</div>
+        <div class="nav-item" data-page="/users" data-track-id="nav-users">👥 用户管理</div>
+        <div class="nav-item" data-page="/orders" data-track-id="nav-orders">🛒 订单列表</div>
+        <div class="nav-item" data-page="/products" data-track-id="nav-products">📦 商品管理</div>
+        <div class="nav-item" data-page="/settings" data-track-id="nav-settings">⚙️ 系统设置</div>
+        <div class="nav-item" data-page="/analytics" data-track-id="nav-analytics">📈 数据分析</div>
+        <div class="nav-item" data-page="/reports" data-track-id="nav-reports">📋 报表中心</div>
+        <div class="nav-item" data-page="/logs" data-track-id="nav-logs">📝 操作日志</div>
+        <div style="margin-top: 20px; padding: 12px; color: rgba(255,255,255,0.5); font-size: 12px;">↓ 滚动查看更多</div>
+        <div class="nav-item" data-page="/module1" data-track-id="nav-module1">🔧 模块配置</div>
+        <div class="nav-item" data-page="/module2" data-track-id="nav-module2">🎨 主题设置</div>
+        <div class="nav-item" data-page="/module3" data-track-id="nav-module3">🔔 通知管理</div>
+        <div class="nav-item" data-page="/module4" data-track-id="nav-module4">👥 团队成员</div>
+        <div class="nav-item" data-page="/module5" data-track-id="nav-module5">🔐 权限设置</div>
+        <div class="nav-item" data-page="/module6" data-track-id="nav-module6">📊 统计报表</div>
+        <div class="nav-item" data-page="/module7" data-track-id="nav-module7">💰 财务管理</div>
+        <div class="nav-item" data-page="/module8" data-track-id="nav-module8">📦 库存管理</div>
+        <div class="nav-item" data-page="/module9" data-track-id="nav-module9">🚚 物流跟踪</div>
+        <div class="nav-item" data-page="/module10" data-track-id="nav-module10">💬 客服中心</div>
+      </nav>
+    </aside>
+
+    <main class="main">
+      <!-- 状态栏 -->
+      <!-- 页面路径指示 -->
+      <div class="status-bar">
+        <div class="status-dot" id="statusDot"></div>
+        <span id="statusText">SDK 初始化中...</span>
+        <div class="click-counter">
+          当前页面: <strong id="currentPage">/dashboard</strong>
+        </div>
+        <div class="click-counter">
+          已点击: <strong id="clickCount">0</strong> 次
+        </div>
+        <button class="btn btn-primary" style="padding:8px 16px;font-size:14px;margin:0" onclick="flushData()">
+          立即上报
+        </button>
+      </div>
+
+      <!-- 页面标签 -->
+      <div class="tabs">
+        <div class="tab active" data-track-id="tab-main">主要内容</div>
+        <div class="tab" data-track-id="tab-form">表单测试</div>
+        <div class="tab" data-track-id="tab-grid">网格测试</div>
+      </div>
+
+      <!-- 主要内容卡片 -->
+      <div class="card">
+        <h3>按钮点击测试</h3>
+        <p style="color:#666;margin-bottom:16px">点击任意按钮，数据会自动上报到管理后台</p>
+
+        <button class="btn btn-primary" data-track-id="btn-submit">提交申请</button>
+        <button class="btn btn-success" data-track-id="btn-approve">审核通过</button>
+        <button class="btn btn-warning" data-track-id="btn-edit">编辑内容</button>
+        <button class="btn btn-danger" data-track-id="btn-delete">删除记录</button>
+        <button class="btn btn-purple" data-track-id="btn-export">导出数据</button>
+        <button class="btn btn-pink" data-track-id="btn-share">分享链接</button>
+
+        <div style="margin-top:24px">
+          <button class="btn btn-primary btn-large" data-track-id="btn-big-action">
+            🎯 大按钮 - 重点操作区域
+          </button>
+        </div>
+      </div>
+
+      <!-- 表单测试卡片 -->
+      <div class="card">
+        <h3>表单交互测试</h3>
+
+        <div class="input-group">
+          <label>用户姓名</label>
+          <input type="text" placeholder="点击输入框会记录点击位置" data-track-id="input-name">
+        </div>
+
+        <div class="input-group">
+          <label>邮箱地址</label>
+          <input type="email" placeholder="example@email.com" data-track-id="input-email">
+        </div>
+
+        <div class="input-group">
+          <label>用户角色</label>
+          <select data-track-id="select-role">
+            <option value="">请选择角色</option>
+            <option value="admin">管理员</option>
+            <option value="editor">编辑者</option>
+            <option value="viewer">观察者</option>
+          </select>
+        </div>
+
+        <button class="btn btn-success" data-track-id="btn-save-form">保存表单</button>
+      </div>
+
+      <!-- 网格测试卡片 -->
+      <div class="card">
+        <h3>网格布局测试</h3>
+        <p style="color:#666;margin-bottom:16px">在网格中随机点击，观察热力图分布效果</p>
+
+        <div class="grid">
+          <button class="btn btn-primary">A1</button>
+          <button class="btn btn-primary">A2</button>
+          <button class="btn btn-primary">A3</button>
+          <button class="btn btn-primary">A4</button>
+          <button class="btn btn-success">B1</button>
+          <button class="btn btn-success">B2</button>
+          <button class="btn btn-success">B3</button>
+          <button class="btn btn-success">B4</button>
+          <button class="btn btn-warning">C1</button>
+          <button class="btn btn-warning">C2</button>
+          <button class="btn btn-warning">C3</button>
+          <button class="btn btn-warning">C4</button>
+          <button class="btn btn-danger">D1</button>
+          <button class="btn btn-danger">D2</button>
+          <button class="btn btn-danger">D3</button>
+          <button class="btn btn-danger">D4</button>
+        </div>
+
+        <!-- 实时热力图预览 -->
+        <div class="heatmap-preview" id="heatmapPreview">
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%, -50%);color:#999">
+            点击上方按钮，这里会实时显示点击位置
+          </div>
+        </div>
+      </div>
+
+      <footer class="footer">
+        <p>💡 提示：打开 <a href="http://localhost:3000" target="_blank">管理后台</a> 查看上报数据</p>
+        <p style="margin-top:8px">数据上报地址: http://localhost:3001/api/track</p>
+      </footer>
+
+      <!-- 更多卡片用于测试滚动 -->
+      <div class="card" style="margin-top: 100px;">
+        <h3>滚动测试区域 1</h3>
+        <p style="color:#666;margin-bottom:16px">向下滚动查看更多内容...</p>
+        <div class="grid">
+          <button class="btn btn-primary">E1</button>
+          <button class="btn btn-primary">E2</button>
+          <button class="btn btn-primary">E3</button>
+          <button class="btn btn-primary">E4</button>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top: 100px;">
+        <h3>滚动测试区域 2</h3>
+        <p style="color:#666;margin-bottom:16px">继续滚动...</p>
+        <button class="btn btn-primary" data-track-id="btn-scroll-test">滚动测试按钮</button>
+      </div>
+
+      <div class="card" style="margin-top: 100px;">
+        <h3>滚动测试区域 3</h3>
+        <p style="color:#666;margin-bottom:16px">最后一块内容区域</p>
+        <button class="btn btn-success" data-track-id="btn-final">最后按钮</button>
+      </div>
+    </main>
+  </div>
+
+  <!-- 加载 SDK -->
+  <script src="sdk/index.umd.js"></script>
+  <!-- 加载热力图追踪器（用于实时热力图） -->
+  <script src="http://localhost:3002/heatmap-tracker.js" defer></script>
+  <script>
+    // 点击计数
+    let clickCount = 0;
+    const clickCountEl = document.getElementById('clickCount');
+    const statusDot = document.getElementById('statusDot');
+    const statusText = document.getElementById('statusText');
+    const heatmapPreview = document.getElementById('heatmapPreview');
+
+    // 初始化 SDK
+    function initTracker() {
+      if (typeof VdataTracker === 'undefined') {
+        statusDot.classList.add('offline');
+        statusText.textContent = 'SDK 未加载，请先构建 SDK';
+        console.error('SDK 未找到');
+        return;
+      }
+
+      try {
+        VdataTracker.init({
+          appId: new URLSearchParams(window.location.search).get('appId') || 'vdesign-demo',
+          serverUrl: '/api/track',
+          sampleRate: 1,
+          batchInterval: 3000,  // 3秒上报一次
+          batchSize: 5,         // 5条立即上报
+          debug: true,
+          deferInit: true,      // 延迟初始化，等待用户首次交互
+        });
+
+        statusDot.classList.remove('offline');
+        statusText.textContent = 'SDK 已就绪，点击任意位置测试';
+        console.log('✅ Vdata SDK 初始化成功');
+
+      } catch (err) {
+        statusDot.classList.add('offline');
+        statusText.textContent = 'SDK 初始化失败: ' + err.message;
+        console.error('SDK 初始化失败:', err);
+      }
+    }
+
+    // 手动上报
+    function flushData() {
+      if (typeof VdataTracker !== 'undefined') {
+        const tracker = VdataTracker.getInstance();
+        if (tracker) {
+          tracker.flush();
+          console.log('📤 手动触发数据上报');
+        } else {
+          console.error('❌ tracker 实例不存在');
+        }
+      } else {
+        console.error('❌ VdataTracker 未定义');
+      }
+    }
+
+    // 拦截 fetch 和 sendBeacon，添加调试日志
+    const originalFetch = window.fetch;
+    window.fetch = function(...args) {
+      console.log('🌐 Fetch 请求:', args[0], args[1]?.body ? JSON.stringify(JSON.parse(args[1].body)) : '');
+      return originalFetch.apply(this, args).then(res => {
+        console.log('✅ Fetch 响应:', res.status);
+        return res;
+      }).catch(err => {
+        console.error('❌ Fetch 错误:', err);
+        throw err;
+      });
+    };
+
+    const originalSendBeacon = navigator.sendBeacon;
+    navigator.sendBeacon = function(url, data) {
+      console.log('🚀 SendBeacon 发送:', url, data ? '有数据' : '无数据');
+      const result = originalSendBeacon.call(navigator, url, data);
+      console.log('SendBeacon 结果:', result ? '成功' : '失败');
+      return result;
+    };
+
+    // 监听点击事件，更新计数和热力图预览
+    document.addEventListener('click', (e) => {
+      clickCount++;
+      clickCountEl.textContent = clickCount;
+
+      // 在预览区域显示点击位置
+      const previewRect = heatmapPreview.getBoundingClientRect();
+      const dot = document.createElement('div');
+      dot.className = 'heatmap-dot';
+
+      // 计算相对位置
+      const xPercent = (e.clientX / window.innerWidth) * 100;
+      const yPercent = (e.clientY / window.innerHeight) * 100;
+
+      dot.style.left = `${Math.min(xPercent, 95)}%`;
+      dot.style.top = `${Math.min(yPercent, 95)}%`;
+
+      // 移除提示文字
+      const hint = heatmapPreview.querySelector('div[style*="position:absolute"]');
+      if (hint) hint.remove();
+
+      heatmapPreview.appendChild(dot);
+
+      // 限制最多显示50个点
+      const dots = heatmapPreview.querySelectorAll('.heatmap-dot');
+      if (dots.length > 50) {
+        dots[0].remove();
+      }
+
+      console.log(`📍 点击 #${clickCount}: (${e.clientX}, ${e.clientY}) 目标: ${e.target.tagName}`);
+    }, true);
+
+    // 当前模拟页面
+    let currentSimulatedPage = '/dashboard';
+    const currentPageEl = document.getElementById('currentPage');
+
+    // 页面导航点击（模拟页面切换）
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', function() {
+        document.querySelectorAll('.nav-item').forEach(i => i.classList.remove('active'));
+        this.classList.add('active');
+
+        // 模拟页面切换：改变 URL 路径（不刷新页面）
+        const newPage = this.dataset.page;
+        if (newPage && newPage !== currentSimulatedPage) {
+          currentSimulatedPage = newPage;
+          // 使用 History API 改变 URL，SDK 会读取新的 pathname
+          window.history.pushState({}, '', newPage);
+          currentPageEl.textContent = newPage;
+          console.log('🔄 切换模拟页面:', newPage);
+        }
+      });
+    });
+
+    // 标签切换
+    document.querySelectorAll('.tab').forEach(tab => {
+      tab.addEventListener('click', function() {
+        document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+        this.classList.add('active');
+      });
+    });
+
+    // 页面加载完成后初始化
+    window.addEventListener('load', initTracker);
+
+    // 页面离开前上报
+    window.addEventListener('beforeunload', () => {
+      if (typeof VdataTracker !== 'undefined') {
+        VdataTracker.getInstance()?.flush();
+      }
+    });
+  </script>
+</body>
+</html>

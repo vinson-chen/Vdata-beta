@@ -1,0 +1,22 @@
+{
+  "name": "@vdata/sdk",
+  "version": "1.0.0",
+  "description": "轻量级无埋点采集 SDK",
+  "main": "dist/index.js",
+  "module": "dist/index.esm.js",
+  "types": "dist/index.d.ts",
+  "files": ["dist"],
+  "scripts": {
+    "dev": "tsc -w",
+    "build": "tsc && node build.mjs",
+    "prepublishOnly": "pnpm build"
+  },
+  "dependencies": {
+    "modern-screenshot": "^4.7.0"
+  },
+  "devDependencies": {
+    "esbuild": "^0.21.0",
+    "typescript": "^5.5.0"
+  },
+  "license": "MIT"
+}
